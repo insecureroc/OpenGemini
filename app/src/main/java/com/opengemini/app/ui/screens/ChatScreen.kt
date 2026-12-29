@@ -194,12 +194,12 @@ fun ChatScreen(
                 reasoningLabel = state.reasoningLevel.label,
                 isEmptyChat = isEmptyChat,
                 isTemporaryChat = state.isTemporaryChat,
-                hasApiKey = state.hasAnyApiKey,
+                avatarPath = state.settings.avatarPath,
                 onOpenDrawer = onOpenDrawer,
                 onClickModel = { showModelMenu = !showModelMenu },
                 onNewChat = { viewModel.startNewChat(temporary = !state.isTemporaryChat && isEmptyChat) },
                 onOpenOverflow = { showChatOverflow = true },
-                onOpenApiKeys = onOpenApiKeys,
+                onAvatarClick = onOpenSettings,
             )
 
             // Main content area
@@ -548,12 +548,12 @@ private fun ChatTopBar(
     reasoningLabel: String,
     isEmptyChat: Boolean,
     isTemporaryChat: Boolean,
-    hasApiKey: Boolean,
+    avatarPath: String,
     onOpenDrawer: () -> Unit,
     onClickModel: () -> Unit,
     onNewChat: () -> Unit,
     onOpenOverflow: () -> Unit,
-    onOpenApiKeys: () -> Unit,
+    onAvatarClick: () -> Unit,
 ) {
     val colors = GeminiTheme.colors
     Row(
@@ -605,6 +605,34 @@ private fun ChatTopBar(
                 DashedNewChatIcon(
                     color = if (isTemporaryChat) colors.accentBlueBright else colors.textPrimary,
                 )
+            }
+            // User avatar circle matching original Gemini top-right (tap opens Settings)
+            val cleanAvatarPath = remember(avatarPath) { avatarPath.substringBefore('?') }
+            val avatarBitmap = remember(avatarPath) {
+                if (cleanAvatarPath.isNotBlank()) {
+                    runCatching { android.graphics.BitmapFactory.decodeFile(cleanAvatarPath) }.getOrNull()
+                } else null
+            }
+            IconButton(onClick = onAvatarClick) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceBubble)
+                        .border(0.5.dp, colors.border, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (avatarBitmap != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = androidx.compose.ui.graphics.asImageBitmap(avatarBitmap),
+                            contentDescription = "Профиль / Настройки",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text("G", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         } else {
             IconButton(onClick = onNewChat) {
@@ -866,6 +894,11 @@ private fun GeminiInputBar(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "inputRadius",
     )
+    val horizontalInset by animateDpAsState(
+        targetValue = if (isMultiline || isListening) 16.dp else 34.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "inputInset",
+    )
     val actionCircleColor by animateColorAsState(
         targetValue = if (isTaskMode && colors.isDark) Color(0xFF39277A) else if (isTaskMode) Color(0xFF6B3FD4) else colors.accentBlue,
         animationSpec = androidx.compose.animation.core.tween(450),
@@ -875,10 +908,10 @@ private fun GeminiInputBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = horizontalInset, vertical = 12.dp)
             .clip(RoundedCornerShape(cornerRadius))
             .background(colors.surfaceInput)
-            .border(0.5.dp, colors.border.copy(alpha = 0.7f), RoundedCornerShape(cornerRadius))
+            .border(0.5.dp, colors.border.copy(alpha = 0.65f), RoundedCornerShape(cornerRadius))
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         if (isListening) {

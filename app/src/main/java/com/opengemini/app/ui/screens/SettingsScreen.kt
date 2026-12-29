@@ -70,6 +70,7 @@ fun SettingsScreen(
     viewModel: ChatViewModel,
     onBack: () -> Unit,
     onOpenApiKeys: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
 ) {
     val colors = GeminiTheme.colors
     val context = LocalContext.current
@@ -77,10 +78,24 @@ fun SettingsScreen(
 
     var showSystemPromptDialog by remember { mutableStateOf(false) }
     var promptDraft by remember { mutableStateOf(state.settings.systemPrompt) }
-    var showVoiceDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showReasoningDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+
+    val avatarPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val dest = java.io.File(context.filesDir, "user_avatar.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                viewModel.setAvatarPath("${dest.absolutePath}?t=${System.currentTimeMillis()}")
+                viewModel.showToast("Аватарка обновлена")
+            }
+        }
+    }
 
     // In-app updater dialog state
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -173,6 +188,13 @@ fun SettingsScreen(
             SettingsGroupCard {
                 SettingsRow(
                     icon = Icons.Outlined.AutoAwesome,
+                    title = "Аватарка на главном экране",
+                    subtitle = if (state.settings.avatarPath.isNotBlank()) "Нажмите, чтобы сменить фото" else "Выбрать фото из галереи",
+                    onClick = { avatarPicker.launch("image/*") },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    icon = Icons.Outlined.AutoAwesome,
                     title = "Персональный интеллект",
                     subtitle = "Системный промпт и стиль ответов",
                     onClick = {
@@ -194,9 +216,9 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingsRow(
                     icon = Icons.Outlined.RecordVoiceOver,
-                    title = "Голосовой ввод и озвучка",
-                    subtitle = "Скорость TTS: ${"%.1f".format(state.settings.ttsRate)}x",
-                    onClick = { showVoiceDialog = true },
+                    title = "Голосовой ввод и озвучка (API)",
+                    subtitle = "TTS: ${state.settings.ttsApi.engine.label} • STT: ${state.settings.sttApi.engine.label}",
+                    onClick = onOpenVoiceSettings,
                 )
                 SettingsDivider()
                 SettingsRow(
@@ -381,33 +403,6 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showReasoningDialog = false }) { Text("Закрыть", color = colors.textSecondary) }
-            },
-        )
-    }
-
-    if (showVoiceDialog) {
-        var rate by remember { mutableFloatStateOf(state.settings.ttsRate) }
-        var pitch by remember { mutableFloatStateOf(state.settings.ttsPitch) }
-        AlertDialog(
-            onDismissRequest = { showVoiceDialog = false },
-            containerColor = colors.surfaceElevated,
-            title = { Text("Настройки озвучки (TTS)", color = colors.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Скорость: ${"%.1f".format(rate)}x", color = colors.textPrimary, fontSize = 14.sp)
-                    Slider(value = rate, onValueChange = { rate = it }, valueRange = 0.7f..1.6f)
-                    Text("Тон: ${"%.1f".format(pitch)}", color = colors.textPrimary, fontSize = 14.sp)
-                    Slider(value = pitch, onValueChange = { pitch = it }, valueRange = 0.7f..1.4f)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.updateSettings { it.copy(ttsRate = rate, ttsPitch = pitch) }
-                    showVoiceDialog = false
-                }) { Text("Сохранить", color = colors.accentBlueBright) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showVoiceDialog = false }) { Text("Отмена", color = colors.textSecondary) }
             },
         )
     }

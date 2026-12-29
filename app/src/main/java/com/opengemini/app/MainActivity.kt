@@ -34,6 +34,7 @@ import com.opengemini.app.ui.components.GeminiDrawerContent
 import com.opengemini.app.ui.screens.ApiKeysScreen
 import com.opengemini.app.ui.screens.ChatScreen
 import com.opengemini.app.ui.screens.SettingsScreen
+import com.opengemini.app.ui.screens.VoiceSettingsScreen
 import com.opengemini.app.ui.theme.GeminiTheme
 import com.opengemini.app.ui.theme.OpenGeminiTheme
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ private enum class Route {
     CHAT,
     SETTINGS,
     API_KEYS,
+    VOICE_SETTINGS,
 }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 when {
                     drawerState.isOpen -> scope.launch { drawerState.close() }
                     currentRoute == Route.API_KEYS -> currentRoute = previousRoute
+                    currentRoute == Route.VOICE_SETTINGS -> currentRoute = Route.SETTINGS
                     currentRoute == Route.SETTINGS -> currentRoute = Route.CHAT
                 }
             }
@@ -137,11 +140,19 @@ class MainActivity : ComponentActivity() {
                                     previousRoute = Route.SETTINGS
                                     currentRoute = Route.API_KEYS
                                 },
+                                onOpenVoiceSettings = {
+                                    currentRoute = Route.VOICE_SETTINGS
+                                },
                             )
                             Route.API_KEYS -> ApiKeysScreen(
                                 state = state,
                                 viewModel = vm,
                                 onBack = { currentRoute = previousRoute },
+                            )
+                            Route.VOICE_SETTINGS -> VoiceSettingsScreen(
+                                state = state,
+                                viewModel = vm,
+                                onBack = { currentRoute = Route.SETTINGS },
                             )
                         }
                     }

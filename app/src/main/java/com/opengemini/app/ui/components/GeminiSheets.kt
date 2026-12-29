@@ -101,7 +101,7 @@ fun ModelSelectorDropdownCard(
 
     val modelItems = remember(providers) {
         providers.flatMap { p ->
-            p.models.map { m -> Triple(p, m, prettyModelLabel(m)) }
+            p.models.map { m -> Triple(p, m, p.displayNameFor(m)) }
         }
     }
 
@@ -292,13 +292,13 @@ fun AttachmentToolsSheet(
                 .fillMaxWidth()
                 .padding(bottom = 26.dp),
         ) {
-            // Horizontal quick action squircles (Фото / Открыть камеру / Файлы / Блокноты)
+            // Horizontal quick action squircles (exact 5 items from screenshots 3 & 4)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 QuickSquircleAction(
                     icon = Icons.Outlined.PhotoLibrary,
@@ -325,8 +325,16 @@ fun AttachmentToolsSheet(
                     },
                 )
                 QuickSquircleAction(
+                    icon = Icons.Outlined.Workspaces,
+                    label = "Диск",
+                    onClick = {
+                        onDismiss()
+                        onPickFile()
+                    },
+                )
+                QuickSquircleAction(
                     icon = Icons.Outlined.NoteAlt,
-                    label = "Canvas",
+                    label = "Блокноты",
                     onClick = {
                         onSelectTool(ActiveTool.CANVAS)
                         onDismiss()
@@ -440,12 +448,12 @@ private fun QuickSquircleAction(
     val colors = GeminiTheme.colors
     Column(
         modifier = Modifier
-            .width(106.dp)
-            .height(98.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.surfaceBubble)
+            .width(102.dp)
+            .height(96.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(colors.surfaceInput)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(10.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

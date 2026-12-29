@@ -131,16 +131,40 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectModel(providerId: String, modelId: String) {
-        _state.update {
-            it.copy(
-                settings = it.settings.copy(
+        _state.update { st ->
+            val provider = st.settings.providers.firstOrNull { it.id == providerId }
+            val label = provider?.displayNameFor(modelId) ?: prettyModelLabel(modelId)
+            st.copy(
+                settings = st.settings.copy(
                     activeProviderId = providerId,
                     activeModelId = modelId,
-                    activeModelLabel = prettyModelLabel(modelId),
+                    activeModelLabel = label,
                 ),
             )
         }
         persist()
+    }
+
+    fun renameModelAlias(providerId: String, modelId: String, alias: String) {
+        val clean = alias.trim()
+        updateSettings { s ->
+            val nextProviders = s.providers.map { p ->
+                if (p.id == providerId) {
+                    val nextAliases = if (clean.isEmpty()) p.modelAliases - modelId else p.modelAliases + (modelId to clean)
+                    p.copy(modelAliases = nextAliases)
+                } else p
+            }
+            val nextLabel = if (s.activeProviderId == providerId && s.activeModelId == modelId) {
+                clean.ifEmpty { modelId.substringAfterLast('/') }
+            } else {
+                s.activeModelLabel
+            }
+            s.copy(providers = nextProviders, activeModelLabel = nextLabel)
+        }
+    }
+
+    fun setAvatarPath(path: String) {
+        updateSettings { it.copy(avatarPath = path) }
     }
 
     fun setSearchQuery(query: String) {
