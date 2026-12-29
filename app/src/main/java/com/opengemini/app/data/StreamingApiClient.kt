@@ -253,8 +253,8 @@ class StreamingApiClient {
                     }
 
                     val content = delta["content"]?.jsonPrimitive?.contentOrNull
-                    if (!content.isNullOrEmpty()) {
-                        var rest = content
+                    if (content != null && content.isNotEmpty()) {
+                        var rest: String = content
                         while (rest.isNotEmpty()) {
                             if (!inThinkTag) {
                                 val startIdx = rest.indexOf("<think>")
