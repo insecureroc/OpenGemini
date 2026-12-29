@@ -113,21 +113,42 @@ fun ModelSelectorDropdownCard(
             .border(0.5.dp, colors.border, RoundedCornerShape(24.dp))
             .padding(vertical = 8.dp),
     ) {
-        if (modelItems.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onDismiss()
-                        onOpenApiKeys()
-                    }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Text("Нет моделей", color = colors.textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
-                Text("Нажмите, чтобы добавить API-ключ", color = colors.textSecondary, fontSize = 12.5.sp)
+        // Always show "Авто" matching attached screenshots 1 & 2
+        val autoSelected = activeModelId.isBlank()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onDismiss() }
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.CenterStart) {
+                if (autoSelected) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-        } else {
-            modelItems.take(6).forEach { (provider, modelId, label) ->
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Авто",
+                    color = colors.textPrimary,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Normal,
+                )
+                Text(
+                    text = "Адаптируется к вашим потребностям",
+                    color = colors.textSecondary,
+                    fontSize = 12.5.sp,
+                )
+            }
+        }
+
+        if (modelItems.isNotEmpty()) {
+            modelItems.forEach { (provider, modelId, label) ->
                 val selected = provider.id == activeProviderId && modelId == activeModelId
                 Row(
                     modifier = Modifier
@@ -164,6 +185,13 @@ fun ModelSelectorDropdownCard(
                     }
                 }
             }
+        } else {
+            Text(
+                text = "Добавьте кастомные модели в Настройках",
+                color = colors.textTertiary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 46.dp, end = 18.dp, top = 2.dp, bottom = 6.dp),
+            )
         }
 
         HorizontalDivider(

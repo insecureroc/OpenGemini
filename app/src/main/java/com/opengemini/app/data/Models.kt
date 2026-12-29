@@ -82,40 +82,15 @@ data class AppSettings(
     val personalAiEnabled: Boolean = true,
     val defaultReasoning: ReasoningLevel = ReasoningLevel.HIGH,
     val activeProviderId: String = "",
-    val activeModelId: String = "gemini-2.5-flash",
-    val activeModelLabel: String = "Gemini 2.5 Flash",
+    val activeModelId: String = "",
+    val activeModelLabel: String = "Gemini",
     val ttsRate: Float = 1.0f,
     val ttsPitch: Float = 1.0f,
     val streamThinkingHeadlines: Boolean = true,
     val providers: List<ProviderConfig> = defaultProviders(),
 )
 
-fun defaultProviders(): List<ProviderConfig> = listOf(
-    ProviderConfig(
-        id = "google-gemini",
-        name = "Google Gemini (Native)",
-        type = ProviderType.GEMINI_NATIVE,
-        baseUrl = "https://generativelanguage.googleapis.com",
-        apiKeys = emptyList(),
-        models = listOf(
-            "gemini-2.5-flash",
-            "gemini-2.5-pro",
-            "gemini-2.0-flash",
-        ),
-    ),
-    ProviderConfig(
-        id = "openai-compat",
-        name = "OpenAI-Compatible",
-        type = ProviderType.OPENAI_COMPAT,
-        baseUrl = "https://api.openai.com/v1",
-        apiKeys = emptyList(),
-        models = listOf(
-            "gpt-4o-mini",
-            "gpt-4o",
-            "deepseek-reasoner",
-        ),
-    ),
-)
+fun defaultProviders(): List<ProviderConfig> = emptyList()
 
 @Serializable
 data class AppStateSnapshot(

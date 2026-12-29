@@ -23,17 +23,18 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -43,18 +44,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.opengemini.app.BuildConfig
+import com.opengemini.app.data.AppUpdater
 import com.opengemini.app.data.ReasoningLevel
+import com.opengemini.app.data.UpdateCheckResult
+import com.opengemini.app.data.UpdateManifest
 import com.opengemini.app.ui.ChatUiState
 import com.opengemini.app.ui.ChatViewModel
 import com.opengemini.app.ui.theme.GeminiTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -64,6 +72,9 @@ fun SettingsScreen(
     onOpenApiKeys: () -> Unit,
 ) {
     val colors = GeminiTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var showSystemPromptDialog by remember { mutableStateOf(false) }
     var promptDraft by remember { mutableStateOf(state.settings.systemPrompt) }
     var showVoiceDialog by remember { mutableStateOf(false) }
@@ -71,8 +82,45 @@ fun SettingsScreen(
     var showReasoningDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
 
+    // In-app updater dialog state
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf("") }
+    var availableManifest by remember { mutableStateOf<UpdateManifest?>(null) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+
     val totalKeys = remember(state.settings.providers) {
         state.settings.providers.sumOf { p -> p.apiKeys.count { it.isNotBlank() } }
+    }
+
+    fun startUpdateCheck() {
+        showUpdateDialog = true
+        isCheckingUpdate = true
+        isDownloadingUpdate = false
+        downloadProgress = 0f
+        availableManifest = null
+        updateStatusText = "Проверка обновлений..."
+        scope.launch {
+            when (val res = AppUpdater.checkForUpdate()) {
+                is UpdateCheckResult.UpToDate -> {
+                    updateStatusText = "Установлена последняя версия (пре-альфа ${res.currentVersion})"
+                }
+                is UpdateCheckResult.Available -> {
+                    availableManifest = res.manifest
+                    updateStatusText = buildString {
+                        append("Доступна ${res.manifest.stage} ${res.manifest.versionName}")
+                        if (res.manifest.notes.isNotBlank()) {
+                            append("\n\n${res.manifest.notes}")
+                        }
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    updateStatusText = res.message
+                }
+            }
+            isCheckingUpdate = false
+        }
     }
 
     Column(
@@ -82,7 +130,6 @@ fun SettingsScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // Header (screenshot 06)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -104,12 +151,12 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Top grouped card — replaces "Настройки аккаунта" with prominent API Keys button!
+            // Top grouped card — API keys added exclusively here!
             SettingsGroupCard {
                 SettingsRow(
                     icon = Icons.Outlined.Key,
                     title = "API-ключи и провайдеры",
-                    subtitle = if (totalKeys > 0) "Ключей настроено: $totalKeys" else "Нажмите, чтобы добавить ключ",
+                    subtitle = if (totalKeys > 0) "Ключей настроено: $totalKeys" else "Добавить кастомного провайдера и ключ",
                     iconTint = colors.accentBlueBright,
                     onClick = onOpenApiKeys,
                 )
@@ -155,23 +202,94 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = Icons.Outlined.Tune,
                     title = "Активная модель",
-                    valueLabel = state.settings.activeModelLabel,
+                    valueLabel = if (state.settings.activeModelId.isBlank()) "Авто" else state.settings.activeModelLabel,
                     onClick = onOpenApiKeys,
                 )
             }
 
-            SettingsSectionTitle("Поддержка")
+            SettingsSectionTitle("Обновления и поддержка")
             SettingsGroupCard {
+                SettingsRow(
+                    icon = Icons.Outlined.SystemUpdate,
+                    title = "Обновление приложения",
+                    subtitle = "Пре-альфа ${BuildConfig.VERSION_NAME} — проверить новую версию",
+                    iconTint = colors.accentBlueBright,
+                    onClick = { startUpdateCheck() },
+                )
+                SettingsDivider()
                 SettingsRow(
                     icon = Icons.Outlined.Info,
                     title = "О приложении",
-                    subtitle = "OpenGemini v1.0.0 — без входа в аккаунт",
+                    subtitle = "OpenGemini пре-альфа ${BuildConfig.VERSION_NAME}",
                     onClick = { showAboutDialog = true },
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showUpdateDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isDownloadingUpdate) showUpdateDialog = false },
+            containerColor = colors.surfaceElevated,
+            title = { Text("Обновление приложения", color = colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (isCheckingUpdate) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(updateStatusText, color = colors.textSecondary, fontSize = 14.sp)
+                        }
+                    } else {
+                        Text(updateStatusText, color = colors.textSecondary, fontSize = 14.sp)
+                    }
+                    if (isDownloadingUpdate) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "Загрузка: ${(downloadProgress * 100).toInt()}%",
+                            color = colors.textSecondary,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                val manifest = availableManifest
+                if (manifest != null && !isDownloadingUpdate && !isCheckingUpdate) {
+                    TextButton(onClick = {
+                        isDownloadingUpdate = true
+                        downloadProgress = 0f
+                        scope.launch {
+                            AppUpdater.downloadAndInstall(
+                                context = context,
+                                apkUrl = manifest.apkUrl,
+                                onProgress = { p -> downloadProgress = p },
+                                onError = { err ->
+                                    isDownloadingUpdate = false
+                                    updateStatusText = err
+                                },
+                            )
+                        }
+                    }) {
+                        Text("Скачать и установить", color = colors.accentBlueBright)
+                    }
+                }
+            },
+            dismissButton = {
+                if (!isDownloadingUpdate) {
+                    TextButton(onClick = { showUpdateDialog = false }) {
+                        Text("Закрыть", color = colors.textSecondary)
+                    }
+                }
+            },
+        )
     }
 
     if (showSystemPromptDialog) {
@@ -298,11 +416,11 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("OpenGemini v1.0.0", color = colors.textPrimary) },
+            title = { Text("OpenGemini пре-альфа ${BuildConfig.VERSION_NAME}", color = colors.textPrimary) },
             text = {
                 Text(
                     "Лёгкий клиент с интерфейсом в стиле Gemini, созданный с нуля на Kotlin и Jetpack Compose. " +
-                        "Работает напрямую по вашим API-ключам (Gemini Native /v1beta и OpenAI-Compatible /v1), без входа в аккаунт.",
+                        "Без встроенных моделей и без входа в аккаунт — только ваши кастомные провайдеры и ключи.",
                     color = colors.textSecondary,
                     fontSize = 14.sp,
                 )

@@ -187,11 +187,11 @@ fun ApiKeysScreen(
         FloatingActionButton(
             onClick = {
                 editingProvider = ProviderConfig(
-                    name = "Новый провайдер",
+                    name = "",
                     type = ProviderType.OPENAI_COMPAT,
-                    baseUrl = "https://api.openai.com/v1",
+                    baseUrl = "",
                     apiKeys = emptyList(),
-                    models = listOf("gpt-4o-mini"),
+                    models = emptyList(),
                 )
             },
             containerColor = colors.accentBlue,
@@ -308,7 +308,7 @@ private fun ProviderEditorDialog(
                         type = type,
                         baseUrl = baseUrl.trim(),
                         apiKeys = parsedKeys,
-                        models = parsedModels.ifEmpty { listOf("gemini-2.5-flash") },
+                        models = parsedModels,
                     ),
                 )
             }) {

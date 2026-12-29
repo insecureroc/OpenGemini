@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -53,10 +54,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -105,8 +104,10 @@ import com.opengemini.app.ui.ChatUiState
 import com.opengemini.app.ui.ChatViewModel
 import com.opengemini.app.ui.components.AmbientBottomGlow
 import com.opengemini.app.ui.components.AttachmentToolsSheet
+import com.opengemini.app.ui.components.ComposeChatIcon
 import com.opengemini.app.ui.components.DashedNewChatIcon
 import com.opengemini.app.ui.components.GeminiLiveIcon
+import com.opengemini.app.ui.components.GeminiMicIcon
 import com.opengemini.app.ui.components.GeminiSparkle
 import com.opengemini.app.ui.components.InlineCameraSheet
 import com.opengemini.app.ui.components.MarkdownText
@@ -173,9 +174,10 @@ fun ChatScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        // Ambient deep blue bottom glow (prominent on empty chat, subtle in active chat)
+        // Ambient bottom glow: deep blue in Chat mode, violet/purple in Task mode ("Задача")
         AmbientBottomGlow(
             intensity = if (isEmptyChat) 1f else 0.42f,
+            isTaskMode = state.chatMode == ChatMode.TASK,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -203,7 +205,7 @@ fun ChatScreen(
             // Main content area
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (isEmptyChat) {
-                    // Empty state (screenshots 02 & 09)
+                    // Pure empty state (screenshots 02 & attached screenshot 3)
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -222,7 +224,7 @@ fun ChatScreen(
                                 text = when {
                                     state.isTemporaryChat -> "Временный чат"
                                     mode == ChatMode.CHAT -> "Чем я могу помочь?"
-                                    else -> "Я помогу вам с\nлюбой задачей"
+                                    else -> "Что мне для вас\nсделать?"
                                 },
                                 color = colors.textPrimary,
                                 fontSize = 27.sp,
@@ -230,32 +232,6 @@ fun ChatScreen(
                                 textAlign = TextAlign.Center,
                                 fontWeight = FontWeight.Normal,
                             )
-                        }
-                        if (!state.hasAnyApiKey) {
-                            Spacer(modifier = Modifier.height(20.dp))
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(colors.surfaceBubble)
-                                    .border(0.5.dp, colors.border, RoundedCornerShape(20.dp))
-                                    .clickable { onOpenApiKeys() }
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Key,
-                                    contentDescription = null,
-                                    tint = colors.accentBlueBright,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "Добавить API-ключ",
-                                    color = colors.textPrimary,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
                         }
                     }
                 } else {
@@ -487,6 +463,7 @@ fun ChatScreen(
                 },
                 isGenerating = state.isGenerating,
                 isListening = state.isListening,
+                isTaskMode = state.chatMode == ChatMode.TASK,
                 voiceAmplitudes = state.voiceAmplitudes,
                 onTextChange = viewModel::updateInput,
                 onOpenTools = { showToolsSheet = true },
@@ -629,29 +606,10 @@ private fun ChatTopBar(
                     color = if (isTemporaryChat) colors.accentBlueBright else colors.textPrimary,
                 )
             }
-            // Replaces Google Account avatar with quick API-keys button!
-            IconButton(onClick = onOpenApiKeys) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (hasApiKey) colors.surfaceBubble else colors.accentBlue),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Key,
-                        contentDescription = "API-ключи",
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
         } else {
             IconButton(onClick = onNewChat) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Новый чат",
-                    tint = colors.textPrimary,
+                ComposeChatIcon(
+                    color = colors.textPrimary,
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -891,6 +849,7 @@ private fun GeminiInputBar(
     placeholder: String,
     isGenerating: Boolean,
     isListening: Boolean,
+    isTaskMode: Boolean,
     voiceAmplitudes: List<Float>,
     onTextChange: (String) -> Unit,
     onOpenTools: () -> Unit,
@@ -906,6 +865,11 @@ private fun GeminiInputBar(
         targetValue = if (isMultiline) 28.dp else 32.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "inputRadius",
+    )
+    val actionCircleColor by animateColorAsState(
+        targetValue = if (isTaskMode && colors.isDark) Color(0xFF39277A) else if (isTaskMode) Color(0xFF6B3FD4) else colors.accentBlue,
+        animationSpec = androidx.compose.animation.core.tween(450),
+        label = "actionCircleColor",
     )
 
     Box(
@@ -949,7 +913,7 @@ private fun GeminiInputBar(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(colors.accentBlue)
+                        .background(actionCircleColor)
                         .clickable {
                             onStopListening()
                             if (text.isNotBlank()) onSend()
@@ -985,14 +949,14 @@ private fun GeminiInputBar(
                     }
                     Spacer(modifier = Modifier.weight(1f))
                     IconButton(onClick = onMicClick, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Mic, "Голос", tint = colors.textPrimary, modifier = Modifier.size(22.dp))
+                        GeminiMicIcon(color = colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Box(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(colors.accentBlue)
+                            .background(actionCircleColor)
                             .clickable(onClick = if (isGenerating) onStopGenerating else onSend),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1062,7 +1026,7 @@ private fun GeminiInputBar(
                     }
                 } else {
                     IconButton(onClick = onMicClick, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Outlined.Mic, "Голос", tint = colors.textPrimary, modifier = Modifier.size(22.dp))
+                        GeminiMicIcon(color = colors.textPrimary)
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     AnimatedContent(
@@ -1074,7 +1038,7 @@ private fun GeminiInputBar(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(colors.accentBlue)
+                                .background(actionCircleColor)
                                 .clickable(onClick = if (hasText) onSend else onLiveClick),
                             contentAlignment = Alignment.Center,
                         ) {

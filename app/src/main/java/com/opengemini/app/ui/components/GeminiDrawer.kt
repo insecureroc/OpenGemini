@@ -158,9 +158,9 @@ fun GeminiDrawerContent(
                 item {
                     DrawerNavItem(Icons.Outlined.GridView, "Библиотека") { onClose() }
                     DrawerNavItem(Icons.Outlined.Schedule, "Запланировано") { onClose() }
-                    DrawerNavItem(Icons.Outlined.Hexagon, "Настройка API") {
+                    DrawerNavItem(Icons.Outlined.Hexagon, "Настройка") {
                         onClose()
-                        onOpenApiKeys()
+                        onOpenSettings()
                     }
                     DrawerNavItem(Icons.Outlined.VideoLibrary, "Видео") { onClose() }
 
@@ -319,10 +319,8 @@ fun GeminiDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = null,
-                        tint = Color.White,
+                    ComposeChatIcon(
+                        color = Color.White,
                         modifier = Modifier.size(19.dp),
                     )
                     Text(
